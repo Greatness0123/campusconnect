@@ -1045,7 +1045,8 @@ export default function Home() {
                       <span className="color-dot" />
                       Page {index + 1} ·{" "}
                       {isColor
-                        ? `Coloured · ${inkPercent}% page ink · ${colorPercent}% chromatic · ${colorTier}`
+                        // ? `Coloured · ${inkPercent}% page ink · ${colorPercent}% chromatic · ${colorTier}`
+                         ? `Coloured · ${inkPercent}% `
                         : `Black & White · ${inkPercent}% page ink`}
                     </span>
                     <div className="preview-canvas-wrapper">
