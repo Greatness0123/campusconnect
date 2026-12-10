@@ -568,30 +568,29 @@ export default function CheckoutPage() {
           <h3 className="setting-title">
             {fulfilment === "collection" ? "Pickup details" : "Delivery details"}
           </h3>
+          <div className="checkout-field">
+            <label htmlFor="co-area">Campus area</label>
+            <CustomSelect
+              id="co-area"
+              value={area === "Other" ? "Other (Not listed)" : area}
+              onChange={(value) => {
+                if (value === "Other (Not listed)" || value === "Other") {
+                  setArea("Other");
+                  setLocation(customLocation);
+                } else {
+                  const next = value as LocationArea;
+                  setArea(next);
+                  setLocation(locationOptions[next][0]);
+                }
+              }}
+              options={areaDropdownOptions}
+              maxHeight={200}
+            />
+          </div>
           {fulfilment === "collection" ? (
             <p className="setting-desc">Drop your Phone number below and we&apos;ll be in touch at this number when your print is ready.</p>
           ) : (
             <>
-              <div className="checkout-field">
-                <label htmlFor="co-area">Campus area</label>
-                <CustomSelect
-                  id="co-area"
-                  value={area === "Other" ? "Other (Not listed)" : area}
-                  onChange={(value) => {
-                    if (value === "Other (Not listed)" || value === "Other") {
-                      setArea("Other");
-                      setLocation(customLocation);
-                    } else {
-                      const next = value as LocationArea;
-                      setArea(next);
-                      setLocation(locationOptions[next][0]);
-                    }
-                  }}
-                  options={areaDropdownOptions}
-                  maxHeight={200}
-                />
-              </div>
-
               {area === "Other" ? (
                 <div className="checkout-field">
                   <label htmlFor="co-custom-location">Delivery spot / Address</label>
