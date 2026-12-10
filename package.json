@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",
+    "colorthief": "^3.5.0",
     "docx-preview": "^0.4.1",
     "jszip": "^3.10.2",
     "lucide-react": "0.468.0",

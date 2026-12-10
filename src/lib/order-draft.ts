@@ -6,6 +6,7 @@ export type DraftFile = {
   status: string;
   pages: number;
   colorCoverage: number[];
+  inkCoverage: number[];
   previewUrls: string[];
   previewPage: number;
   pageSelection: string;

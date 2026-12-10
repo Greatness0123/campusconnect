@@ -1,4 +1,4 @@
-import { estimateColorCoverage } from "@/lib/analysis";
+import { analyzePageInk } from "@/lib/analysis";
 
 export const WORD_EXTENSIONS = ["doc", "docx", "docm", "dot", "dotx", "dotm"] as const;
 export const PPT_EXTENSIONS = [
@@ -23,6 +23,7 @@ export type OfficeConversionResult = {
   pdfFile: File;
   pages: number;
   colorCoverage: number[];
+  inkCoverage: number[];
   previewUrls: string[];
 };
 
@@ -96,7 +97,7 @@ function legacyFormatError(extension: string): Error {
 
 function conversionFailedError(): Error {
   return new Error(
-    "This document could not be converted. It may be damagedopen it and re-save it, then try again."
+    "This document could not be converted. It may be damaged, open it and re-save it, then try again."
   );
 }
 
@@ -171,11 +172,71 @@ function createPageSection(template: HTMLElement, targetHeight: number): {
   return { section: pageSec, article: pageArticle };
 }
 
+function splitParagraphAtAvailableHeight(
+  paragraph: HTMLElement,
+  article: HTMLElement,
+  availableHeight: number
+): [HTMLElement, HTMLElement] | null {
+  const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT);
+  const textNodes: Text[] = [];
+  const boundaries: { node: Text; offset: number }[] = [];
+  let firstNode: Text | null = null;
+  let current: Node | null;
+
+  while ((current = walker.nextNode())) {
+    const textNode = current as Text;
+    textNodes.push(textNode);
+    firstNode ??= textNode;
+    for (let offset = 1; offset <= textNode.length; offset += 1) {
+      if (/\s/.test(textNode.data[offset - 1])) {
+        boundaries.push({ node: textNode, offset });
+      }
+    }
+  }
+  if (!firstNode || boundaries.length === 0) return null;
+
+  const articleTop = article.getBoundingClientRect().top;
+  const paragraphStyle = window.getComputedStyle(paragraph);
+  const margins = (parseFloat(paragraphStyle.marginTop) || 0) +
+    (parseFloat(paragraphStyle.marginBottom) || 0);
+  let splitAt: { node: Text; offset: number } | null = null;
+  for (const boundary of boundaries) {
+    const range = document.createRange();
+    range.setStart(firstNode, 0);
+    range.setEnd(boundary.node, boundary.offset);
+    const rect = range.getBoundingClientRect();
+    if (rect.height > 0 && rect.bottom - articleTop + margins <= availableHeight) {
+      splitAt = boundary;
+    } else if (splitAt) {
+      break;
+    }
+  }
+  if (!splitAt) return null;
+
+  const before = document.createRange();
+  before.setStart(firstNode, 0);
+  before.setEnd(splitAt.node, splitAt.offset);
+  const after = document.createRange();
+  after.setStart(splitAt.node, splitAt.offset);
+  const lastNode = textNodes[textNodes.length - 1];
+  after.setEnd(lastNode, lastNode.length);
+
+  const firstParagraph = paragraph.cloneNode(false) as HTMLElement;
+  const remainingParagraph = paragraph.cloneNode(false) as HTMLElement;
+  firstParagraph.appendChild(before.cloneContents());
+  remainingParagraph.appendChild(after.cloneContents());
+  if (!firstParagraph.textContent?.trim() || !remainingParagraph.textContent?.trim()) {
+    return null;
+  }
+  return [firstParagraph, remainingParagraph];
+}
+
 function paginateOverflowingSection(
   section: HTMLElement,
   targetHeight: number,
   container: HTMLElement
 ): HTMLElement[] {
+  const pageContainer = section.parentElement ?? container;
   const article = section.querySelector<HTMLElement>("article");
   if (!article || article.children.length === 0) {
     section.style.height = `${targetHeight}px`;
@@ -199,7 +260,7 @@ function paginateOverflowingSection(
   const pages: HTMLElement[] = [];
 
   let current = createPageSection(section, targetHeight);
-  container.insertBefore(current.section, section);
+  pageContainer.insertBefore(current.section, section);
   pages.push(current.section);
   let currentUsedHeight = 0;
 
@@ -222,7 +283,7 @@ function paginateOverflowingSection(
     if (currentUsedHeight > 0) {
       current.article.removeChild(item);
       current = createPageSection(section, targetHeight);
-      container.insertBefore(current.section, section);
+      pageContainer.insertBefore(current.section, section);
       pages.push(current.section);
       currentUsedHeight = 0;
       queue.unshift(item);
@@ -262,33 +323,33 @@ function paginateOverflowingSection(
           }
           queue.unshift(table2);
           current = createPageSection(section, targetHeight);
-          container.insertBefore(current.section, section);
+          pageContainer.insertBefore(current.section, section);
           pages.push(current.section);
           currentUsedHeight = 0;
           continue;
         }
       }
-    } else if (item.tagName === "P" && item.childNodes.length > 1) {
-      const children = Array.from(item.childNodes);
-      current.article.removeChild(item);
-
-      const p1 = item.cloneNode(false) as HTMLElement;
-      current.article.appendChild(p1);
-
-      const half = Math.ceil(children.length / 2);
-      for (let i = 0; i < half; i++) {
-        p1.appendChild(children[i]);
+    } else if (item.tagName === "P") {
+      const split = splitParagraphAtAvailableHeight(item, current.article, availableHeight);
+      if (split) {
+        const [firstParagraph, remainingParagraph] = split;
+        current.article.replaceChild(firstParagraph, item);
+        queue.unshift(remainingParagraph);
+        current = createPageSection(section, targetHeight);
+        pageContainer.insertBefore(current.section, section);
+        pages.push(current.section);
+        currentUsedHeight = 0;
+        continue;
       }
+    }
 
-      const p2 = item.cloneNode(false) as HTMLElement;
-      for (let i = half; i < children.length; i++) {
-        p2.appendChild(children[i]);
-      }
-      queue.unshift(p2);
-      current = createPageSection(section, targetHeight);
-      container.insertBefore(current.section, section);
-      pages.push(current.section);
-      currentUsedHeight = 0;
+    // Keep an indivisible oversized block intact instead of clipping its content.
+    if (currentUsedHeight === 0 && itemH > availableHeight) {
+      current.section.style.height = `${Math.ceil(itemH + padTop + padBottom + headerH + footerH)}px`;
+      current.section.style.minHeight = current.section.style.height;
+      current.section.style.maxHeight = "none";
+      current.section.style.overflow = "visible";
+      currentUsedHeight = itemH;
       continue;
     }
 
@@ -334,7 +395,7 @@ async function renderDocxPages(
     const rectHeight = section.getBoundingClientRect().height;
     const currentHeight = Math.max(scrollHeight, rectHeight);
 
-    if (currentHeight > targetHeight * 1.08) {
+    if (currentHeight > targetHeight + 2) {
       // Document or section has no page breaks and overflows standard page height:
       // Paginates content across discrete pages.
       const splitPages = paginateOverflowingSection(section, targetHeight, container);
@@ -521,6 +582,7 @@ export async function convertOfficeToPdf(
 
     const pdfDoc = await PDFDocument.create();
     const colorCoverage: number[] = [];
+    const inkCoverage: number[] = [];
     const previewUrls: string[] = [];
     const total = pageElements.length;
 
@@ -564,16 +626,18 @@ export async function convertOfficeToPdf(
         previewCanvas.height
       );
 
-      colorCoverage.push(
-        estimateColorCoverage(
-          previewContext.getImageData(
-            0,
-            0,
-            previewCanvas.width,
-            previewCanvas.height
-          ).data
-        )
+      const analysis = analyzePageInk(
+        previewContext.getImageData(
+          0,
+          0,
+          previewCanvas.width,
+          previewCanvas.height
+        ).data,
+        previewCanvas.width,
+        previewCanvas.height
       );
+      colorCoverage.push(analysis.colorCoverage);
+      inkCoverage.push(analysis.inkCoverage);
       previewUrls.push(
         previewCanvas.toDataURL("image/jpeg", PREVIEW_JPEG_QUALITY)
       );
@@ -603,7 +667,7 @@ export async function convertOfficeToPdf(
       type: "application/pdf",
     });
 
-    return { pdfFile, pages: total, colorCoverage, previewUrls };
+    return { pdfFile, pages: total, colorCoverage, inkCoverage, previewUrls };
   } finally {
     container.remove();
   }

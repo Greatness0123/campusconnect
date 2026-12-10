@@ -61,6 +61,11 @@ async function runTests(): Promise<{
       (converted.colorCoverage[0] ?? 0) > 0.005,
       `page1=${(converted.colorCoverage[0] ?? 0).toFixed(4)}`
     );
+    check(
+      "docx: black-only page contributes ink but not chromatic coverage",
+      (converted.inkCoverage[1] ?? 0) > 0 && (converted.colorCoverage[1] ?? 0) <= 0.005,
+      `ink=${(converted.inkCoverage[1] ?? 0).toFixed(4)}, color=${(converted.colorCoverage[1] ?? 0).toFixed(4)}`
+    );
 
     check(
       "docx: two jpeg previews",
@@ -80,7 +85,7 @@ async function runTests(): Promise<{
   // --- .docx without page breaks (auto-pagination) ---
   try {
     const t0 = performance.now();
-    const converted = await convertOfficeToPdf(await loadFixture("fixture-long-nobreak.docx"));
+    const converted = await convertOfficeToPdf(await loadFixture("fixture-long-nobreak.docm"));
     durations["fixture-long-nobreak.docx"] = Math.round(performance.now() - t0);
 
     check(
@@ -108,7 +113,7 @@ async function runTests(): Promise<{
   // --- .docx with trailing page break (empty page pruning) ---
   try {
     const t0 = performance.now();
-    const converted = await convertOfficeToPdf(await loadFixture("fixture-trailing-break.docx"));
+    const converted = await convertOfficeToPdf(await loadFixture("fixture-trailing-break.docm"));
     durations["fixture-trailing-break.docx"] = Math.round(performance.now() - t0);
 
     check(

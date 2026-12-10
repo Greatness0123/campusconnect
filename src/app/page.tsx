@@ -17,7 +17,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AppHeader } from "@/components/app-header";
 import { PwaInstallBanner } from "@/components/pwa-install-banner";
-import { estimateColorCoverage } from "@/lib/analysis";
+import { analyzePageInk } from "@/lib/analysis";
 import { useClock } from "@/lib/clock";
 import { convertOfficeToPdf, isOfficeFilename } from "@/lib/office-to-pdf";
 import { syncDeviceSession } from "@/lib/supabase";
@@ -41,6 +41,7 @@ type PrintFile = {
   status: UploadStatus;
   pages: number;
   colorCoverage: number[];
+  inkCoverage: number[];
   previewUrls: string[];
   previewPage: number;
   pageSelection: string;
@@ -114,6 +115,7 @@ async function analyzeFile(
     }
 
     const coverage: number[] = [];
+    const inkCoverage: number[] = [];
     const previewUrls: string[] = [];
 
     for (let pageNumber = 1; pageNumber <= pdfDocument.numPages; pageNumber += 1) {
@@ -130,7 +132,13 @@ async function analyzeFile(
       context.fillRect(0, 0, canvas.width, canvas.height);
       await page.render({ canvasContext: context, viewport }).promise;
 
-      coverage.push(estimateColorCoverage(context.getImageData(0, 0, canvas.width, canvas.height).data));
+      const analysis = analyzePageInk(
+        context.getImageData(0, 0, canvas.width, canvas.height).data,
+        canvas.width,
+        canvas.height
+      );
+      coverage.push(analysis.colorCoverage);
+      inkCoverage.push(analysis.inkCoverage);
       previewUrls.push(canvas.toDataURL("image/jpeg", 0.75));
       page.cleanup();
     }
@@ -138,6 +146,7 @@ async function analyzeFile(
     return {
       pages: coverage.length,
       colorCoverage: coverage,
+      inkCoverage,
       previewUrls,
       previewPage: 1,
       status: "ready",
@@ -155,11 +164,16 @@ async function analyzeFile(
     context.fillStyle = "#ffffff";
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const colorCoverage = estimateColorCoverage(context.getImageData(0, 0, canvas.width, canvas.height).data);
+    const analysis = analyzePageInk(
+      context.getImageData(0, 0, canvas.width, canvas.height).data,
+      canvas.width,
+      canvas.height
+    );
     image.close();
     return {
       pages: 1,
-      colorCoverage: [colorCoverage],
+      colorCoverage: [analysis.colorCoverage],
+      inkCoverage: [analysis.inkCoverage],
       previewUrls: [URL.createObjectURL(file)],
       previewPage: 1,
       status: "ready",
@@ -172,6 +186,7 @@ async function analyzeFile(
       file: converted.pdfFile,
       pages: converted.pages,
       colorCoverage: converted.colorCoverage,
+      inkCoverage: converted.inkCoverage,
       previewUrls: converted.previewUrls,
       previewPage: 1,
       status: "ready",
@@ -231,6 +246,7 @@ export default function Home() {
             status: f.file.size === 0 ? "ready" : (f.status as UploadStatus),
             pages: f.pages,
             colorCoverage: f.colorCoverage,
+            inkCoverage: f.inkCoverage ?? [],
             previewUrls: f.file.size === 0 ? [] : f.previewUrls,
             previewPage: f.previewPage,
             pageSelection: f.pageSelection,
@@ -265,6 +281,7 @@ export default function Home() {
         status: file.status,
         pages: file.pages,
         colorCoverage: file.colorCoverage,
+        inkCoverage: file.inkCoverage,
         previewUrls: file.previewUrls,
         previewPage: file.previewPage,
         pageSelection: file.pageSelection,
@@ -300,6 +317,7 @@ export default function Home() {
       status: "analyzing",
       pages: 0,
       colorCoverage: [],
+      inkCoverage: [],
       previewUrls: [],
       previewPage: 1,
       pageSelection: "all",
@@ -327,7 +345,7 @@ export default function Home() {
                   ...result,
                   message: undefined,
                   colorMode: "mono",
-                  sides: result.pages <= 1 ? "single" : file.sides,
+                  sides: (result.pages ?? 0) <= 1 ? "single" : file.sides,
                 }
               : file
           )
@@ -385,6 +403,7 @@ export default function Home() {
         status: file.status,
         pages: file.pages,
         colorCoverage: file.colorCoverage,
+        inkCoverage: file.inkCoverage,
         previewUrls: file.previewUrls,
         previewPage: file.previewPage,
         pageSelection: file.pageSelection,
@@ -565,13 +584,8 @@ export default function Home() {
               const selectedCount = selectedPages.length;
               const isPartialSelection = file.pageSelection !== "all" && selectedCount < file.pages;
 
-              let colorPagesCount = 0;
-              let bwPagesCount = 0;
-              for (const p of selectedPages) {
-                const coverage = file.colorCoverage[p - 1] ?? 0;
-                if (coverage > 0.005) colorPagesCount++;
-                else bwPagesCount++;
-              }
+              const colorPagesCount = file.colorMode === "keep" ? selectedCount : 0;
+              const bwPagesCount = file.colorMode === "mono" ? selectedCount : 0;
 
               return (
                 <article className="document-card" key={file.id}>
@@ -1020,13 +1034,19 @@ export default function Home() {
             <div className="preview-modal-body">
               {previewingFile.previewUrls.map((url, index) => {
                 const coverage = previewingFile.colorCoverage[index] ?? 0;
+                const inkCoverage = previewingFile.inkCoverage[index] ?? 0;
                 const isColor = coverage > 0.005;
+                const inkPercent = Math.round(inkCoverage * 1000) / 10;
+                const colorPercent = Math.round(coverage * 1000) / 10;
+                const colorTier = inkCoverage >= 0.5 ? "Heavy colour (50%+)" : "Light colour";
                 return (
                   <div className="preview-page-block" key={index}>
                     <span className={`preview-page-label ${isColor ? "is-color" : ""}`}>
                       <span className="color-dot" />
                       Page {index + 1} ·{" "}
-                      {isColor ? `Coloured (~${Math.round(coverage * 100)}% ink)` : "Black & White"}
+                      {isColor
+                        ? `Coloured · ${inkPercent}% page ink · ${colorPercent}% chromatic · ${colorTier}`
+                        : `Black & White · ${inkPercent}% page ink`}
                     </span>
                     <div className="preview-canvas-wrapper">
                       <img src={url} alt={`Preview of page ${index + 1}`} loading="lazy" />

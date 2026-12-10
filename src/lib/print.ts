@@ -180,6 +180,7 @@ export type QuoteFileInput = {
   status: string;
   pages: number;
   colorCoverage: number[];
+  inkCoverage?: number[];
   pageSelection: string;
   copies: number;
   colorMode: ColorMode;
@@ -253,8 +254,8 @@ export function computeQuote(files: QuoteFileInput[], night: boolean = isNightRa
     let fileLight = 0;
     let fileHeavy = 0;
     for (const pageNumber of selected) {
-      const coverage = file.colorCoverage[pageNumber - 1] ?? 0;
-      if (file.colorMode === "keep" && coverage > 0.005) {
+      const coverage = file.inkCoverage?.[pageNumber - 1] ?? 0;
+      if (file.colorMode === "keep") {
         if (coverage >= 0.5) fileHeavy += 1;
         else fileLight += 1;
       } else {

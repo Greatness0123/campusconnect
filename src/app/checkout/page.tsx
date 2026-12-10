@@ -229,7 +229,7 @@ export default function CheckoutPage() {
 
     const modes = new Set(draft.files.map((f) => f.colorMode));
     const printMode =
-      modes.size > 1 ? "Mixed" : modes.has("keep") ? "Keep detected color" : "Black & white";
+      modes.size > 1 ? "Mixed" : modes.has("keep") ? "Print in colour" : "Black & white";
 
     const anyDuplex = draft.files.some((f) => f.sides === "duplex");
     const anyStapled = draft.files.some((f) => f.stapled);
@@ -277,8 +277,8 @@ export default function CheckoutPage() {
             file_path: filePath,
             file_size: file.file.size,
             total_pages: file.pages,
-            color_pages: file.colorCoverage.filter((coverage) => coverage > 0.005).length,
-            bw_pages: file.pages - file.colorCoverage.filter((coverage) => coverage > 0.005).length,
+            color_pages: file.colorMode === "keep" ? file.pages : 0,
+            bw_pages: file.colorMode === "mono" ? file.pages : 0,
             selected_pages: JSON.stringify({
               selection: file.pageSelection || "all",
               colorMode: file.colorMode === "keep" ? "Colour" : "Black & white",
