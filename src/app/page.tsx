@@ -697,7 +697,7 @@ export default function Home() {
                               return (
                                 <div className="option-pill-row">
                                   <div>
-                                    <h4 className="setting-title">Printing side</h4>
+                                    <h4 className="setting-title">Print format</h4>
                                     <p className="setting-desc">
                                       {isOnePage
                                         ? "Single-page document (printed on one side)"
@@ -735,7 +735,7 @@ export default function Home() {
                             {/* Stapling */}
                             <div className="option-pill-row">
                               <div>
-                                <h4 className="setting-title">Stapling</h4>
+                                <h4 className="setting-title">Want it stapled?</h4>
                                 {/* <p className="setting-desc">Keep handouts bound and organized</p> */}
                               </div>
                               <div className="pill-options-group">
@@ -744,14 +744,14 @@ export default function Home() {
                                   type="button"
                                   onClick={() => updateFile(file.id, { stapled: false })}
                                 >
-                                  No Stapling
+                                  No
                                 </button>
                                 <button
                                   className={`sub-pill-btn ${file.stapled ? "active" : ""}`}
                                   type="button"
                                   onClick={() => updateFile(file.id, { stapled: true })}
                                 >
-                                  Staple (FREE)
+                                  Yes
                                 </button>
                               </div>
                             </div>
@@ -759,7 +759,7 @@ export default function Home() {
                             {/* Binding */}
                             <div className="option-pill-row">
                               <div>
-                                <h4 className="setting-title">Binding</h4>
+                                <h4 className="setting-title">Need binding?</h4>
                                 <p className="setting-desc">Spiral binding with clear protective cover</p>
                               </div>
                               <div className="pill-options-group">
@@ -768,14 +768,14 @@ export default function Home() {
                                   type="button"
                                   onClick={() => updateFile(file.id, { bound: false })}
                                 >
-                                  No Binding
+                                  No
                                 </button>
                                 <button
                                   className={`sub-pill-btn ${file.bound ? "active" : ""}`}
                                   type="button"
                                   onClick={() => updateFile(file.id, { bound: true })}
                                 >
-                                  Binding
+                                  Yes, Please
                                 </button>
                               </div>
                             </div>
@@ -797,7 +797,7 @@ export default function Home() {
                       {/* Copies Stepper (Screenshot 3) */}
                       <div className="setting-section-row">
                         <div>
-                          <h4 className="setting-title">Copies</h4>
+                          <h4 className="setting-title">Want more copies?</h4>
                           <p className="setting-desc">
                             {selectedCount} {selectedCount === 1 ? "page" : "pages"} × {file.copies} = {selectedCount * file.copies} printed pages
                             {isPartialSelection && ` (${file.pages} in file)`}
