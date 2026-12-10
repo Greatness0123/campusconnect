@@ -3296,6 +3296,264 @@ a { color: inherit; text-decoration: none; }
   gap: 6px;
 }
 
+.student-announcement {
+  position: relative;
+  z-index: 20;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  background: linear-gradient(110deg, #f8cb55 0%, #f5d875 34%, #a9ddd3 68%, #f8cb55 100%);
+  background-size: 220% 220%;
+  animation: student-announcement-sway 18s ease-in-out infinite alternate;
+  color: #17312f;
+  border-bottom: 1px solid rgba(23, 49, 47, 0.16);
+  font-size: 13px;
+  font-weight: 700;
+}
+.student-announcement-static {
+  width: min(100%, 1120px);
+  margin: 0 auto;
+  padding: 10px 58px 10px 20px;
+  text-align: center;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.student-announcement-viewport {
+  width: 100%;
+  overflow: hidden;
+  padding-right: 48px;
+}
+.student-announcement-track {
+  display: flex;
+  width: max-content;
+  animation: student-announcement-scroll 26s linear infinite;
+}
+.student-announcement-track span {
+  min-width: 50vw;
+  padding: 12px 5vw;
+  white-space: nowrap;
+  text-align: center;
+}
+@keyframes student-announcement-scroll {
+  to { transform: translateX(-50%); }
+}
+@keyframes student-announcement-sway {
+  from { background-position: 0% 50%; }
+  to { background-position: 100% 50%; }
+}
+.student-announcement-dismiss {
+  position: absolute;
+  top: 50%;
+  right: 9px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  transform: translateY(-50%);
+  border: 1px solid rgba(23, 49, 47, 0.2);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.28);
+  color: #17312f;
+  cursor: pointer;
+}
+.student-announcement-dismiss:hover { background: rgba(255, 255, 255, 0.56); }
+.student-announcement-dismiss:focus-visible,
+.admin-icon-button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.admin-icon-button {
+  width: 40px;
+  height: 40px;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface-card);
+  color: var(--text);
+  cursor: pointer;
+}
+.admin-icon-button:hover { background: var(--soft-accent); border-color: var(--text-secondary); }
+.admin-announcement-backdrop {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(7, 12, 12, 0.56);
+  backdrop-filter: blur(3px);
+}
+.admin-announcement-modal {
+  width: min(560px, 100%);
+  max-height: min(90vh, 720px);
+  overflow: auto;
+  margin: 0;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.28);
+}
+.admin-announcement-modal .admin-announcement-heading { grid-column: 1 / -1; }
+.admin-announcement-close { margin-left: auto; }
+
+.admin-announcement-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px 24px;
+  align-items: center;
+  padding: 18px 20px;
+  margin-bottom: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-card);
+}
+.admin-announcement-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.admin-announcement-icon {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border-radius: 9px;
+  background: var(--soft-accent);
+  color: var(--text);
+}
+.admin-announcement-heading h2 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.admin-announcement-heading p,
+.admin-announcement-footer p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.admin-announcement-toggle {
+  grid-column: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.admin-announcement-toggle input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--text);
+}
+.admin-announcement-label {
+  grid-column: 1 / -1;
+  margin-bottom: -10px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.admin-announcement-input {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 80px;
+  padding: 11px 13px;
+  resize: vertical;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.admin-announcement-input:focus-visible,
+.admin-announcement-mode button:focus-visible,
+.admin-announcement-toggle input:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.admin-announcement-count {
+  grid-column: 1 / -1;
+  justify-self: end;
+  margin-top: -13px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.admin-announcement-mode {
+  display: inline-flex;
+  width: fit-content;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface-raised);
+}
+.admin-announcement-mode button {
+  min-width: 84px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.admin-announcement-mode button.is-selected {
+  background: var(--surface-card);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+.admin-announcement-footer {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.admin-announcement-footer p {
+  min-width: 0;
+}
+
+@media (max-width: 600px) {
+  .student-announcement { font-size: 12px; }
+  .student-announcement-static { padding: 10px 48px 10px 14px; }
+  .student-announcement-viewport { padding-right: 42px; }
+  .student-announcement-dismiss { right: 6px; width: 28px; height: 28px; }
+  .admin-announcement-backdrop { padding: 12px; }
+  .admin-announcement-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding: 15px;
+  }
+  .admin-announcement-toggle,
+  .admin-announcement-label,
+  .admin-announcement-input,
+  .admin-announcement-count,
+  .admin-announcement-footer { grid-column: 1; }
+  .admin-announcement-toggle { justify-self: start; }
+  .admin-announcement-footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .admin-announcement-footer .admin-action-btn { justify-content: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .student-announcement { animation: none; background-position: 50% 50%; }
+  .student-announcement-track { animation: none; width: 100%; }
+  .student-announcement-track span { width: 100%; }
+  .student-announcement-track span[aria-hidden="true"] { display: none; }
+}
+
 /* Mobile responsive layout */
 @media (max-width: 600px) {
   /* ─── PWA Install Banner ─────────────────────────────────────────────────── */

@@ -22,11 +22,17 @@ import { getPlacedOrderDraft } from "@/lib/order-draft";
 import { deliveryEta, deliveryTiers, formatNaira, type DeliveryTier, type LocationArea } from "@/lib/print";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 
-const STEPS = [
+const COLLECTION_STEPS = [
   { key: "New", label: "Received", desc: "Your order is in the print queue" },
   { key: "Printing", label: "Printing", desc: "We're printing your pages now" },
   { key: "Ready", label: "Ready for pickup", desc: "Collect at your pickup spot" },
   { key: "Completed", label: "Completed", desc: "Your order has been collected" },
+] as const;
+
+const DELIVERY_STEPS = [
+  { key: "New", label: "Received", desc: "Your order is in the print queue" },
+  { key: "Ready", label: "Printed", desc: "Your order has been printed" },
+  { key: "Completed", label: "Delivered", desc: "Handed to your delivery spot" },
 ] as const;
 
 const feedbackKey = (id: string) => `campusprints:order-feedback:${id}`;
@@ -296,6 +302,7 @@ function enrichOrderDocuments(order: DemoOrder): DemoOrder {
 
   const isDeliveryOrder = Boolean(order.fulfilment && order.fulfilment !== "collection");
   const deliveryTier: DeliveryTier = order.fulfilment === "express" ? "express" : "standard";
+  const steps = isDeliveryOrder ? DELIVERY_STEPS : COLLECTION_STEPS;
 
   const stepIndex =
     order.status === "New"
@@ -303,15 +310,17 @@ function enrichOrderDocuments(order: DemoOrder): DemoOrder {
       : order.status === "Printing"
       ? 1
       : order.status === "Ready"
-      ? 2
+      ? isDeliveryOrder ? 1 : 2
       : order.status === "Completed"
-      ? 3
+      ? isDeliveryOrder ? 2 : 3
       : 0;
 
   const heading = isPaymentNotReceived
     ? "Payment not received"
     : order.status === "Completed"
     ? "Order completed"
+    : order.status === "Ready" && isDeliveryOrder
+    ? "Your order is printed"
     : order.status === "Ready"
     ? "Your print is ready!"
     : order.status === "Printing"
@@ -378,21 +387,13 @@ function enrichOrderDocuments(order: DemoOrder): DemoOrder {
         {/* Status stepper */}
         <div className="order-card">
           <div className="status-stepper">
-            {STEPS.map((step, index) => {
+            {steps.map((step, index) => {
               const isCompleted = order.status === "Completed";
               const isDone = isCompleted ? true : index < stepIndex;
               const isCurrent = !isCompleted && index === stepIndex && !isPaymentNotReceived;
-              const label =
-                isDeliveryOrder && step.key === "Ready"
-                  ? "Ready for delivery"
-                  : isDeliveryOrder && step.key === "Completed"
-                  ? "Delivered"
-                  : step.label;
               const desc =
                 isDeliveryOrder && step.key === "Ready"
-                  ? `On the way · ${deliveryEta(deliveryTier)}`
-                  : isDeliveryOrder && step.key === "Completed"
-                  ? "Handed to your delivery spot"
+                  ? `Delivery · ${deliveryEta(deliveryTier)}`
                   : step.desc;
               return (
                 <div
@@ -401,7 +402,7 @@ function enrichOrderDocuments(order: DemoOrder): DemoOrder {
                 >
                   <div className="status-dot">{isDone || isCurrent ? <Check size={14} /> : index + 1}</div>
                   <div className="status-meta">
-                    <strong>{label}</strong>
+                    <strong>{step.label}</strong>
                     <span>{desc}</span>
                   </div>
                 </div>

@@ -10,8 +10,11 @@ import {
   Download,
   FileText,
   Lock,
+  Megaphone,
   Printer,
   RefreshCw,
+  Save,
+  X,
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -28,6 +31,7 @@ import {
 } from "@/lib/supabase";
 
 type OrderFilter = "Active" | "Ready" | "Completed";
+type AnnouncementMode = "static" | "motion";
 
 const TOKEN_KEY = "campusprints:ccadmin-token";
 
@@ -200,11 +204,16 @@ export default function AdminPage() {
   const [orderLoadError, setOrderLoadError] = useState<string | null>(null);
   const [filter, setFilter] = useState<OrderFilter>("Active");
   const [newOrderAlert, setNewOrderAlert] = useState<string | null>(null);
-  const [keepAliveLoading, setKeepAliveLoading] = useState(false);
-  const [keepAliveStatus, setKeepAliveStatus] = useState<string | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
+  const [announcementEnabled, setAnnouncementEnabled] = useState(false);
+  const [announcementMessage, setAnnouncementMessage] = useState("");
+  const [announcementMode, setAnnouncementMode] = useState<AnnouncementMode>("static");
+  const [announcementLoading, setAnnouncementLoading] = useState(false);
+  const [announcementSaving, setAnnouncementSaving] = useState(false);
+  const [announcementStatus, setAnnouncementStatus] = useState<string | null>(null);
+  const [announcementModalOpen, setAnnouncementModalOpen] = useState(false);
 
   // Verify an existing session token against the server on mount.
   useEffect(() => {
@@ -239,6 +248,51 @@ export default function AdminPage() {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (authState !== "unlocked") return;
+    let active = true;
+
+    fetch("/api/student-announcement", { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Could not load announcement settings.");
+        return (await response.json()) as {
+          enabled: boolean;
+          message: string;
+          mode: AnnouncementMode;
+        };
+      })
+      .then((settings) => {
+        if (!active) return;
+        setAnnouncementEnabled(settings.enabled);
+        setAnnouncementMessage(settings.message);
+        setAnnouncementMode(settings.mode);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setAnnouncementStatus(
+            error instanceof Error ? error.message : "Could not load announcement settings."
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setAnnouncementLoading(false);
+      });
+
+    setAnnouncementLoading(true);
+    return () => {
+      active = false;
+    };
+  }, [authState]);
+
+  useEffect(() => {
+    if (!announcementModalOpen) return;
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setAnnouncementModalOpen(false);
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [announcementModalOpen]);
 
   // Track notification permission and Web Push subscription once unlocked.
   useEffect(() => {
@@ -333,6 +387,39 @@ export default function AdminPage() {
       setAuthError("Could not verify passphrase. Check your connection.");
     } finally {
       setVerifying(false);
+    }
+  }
+
+  async function saveStudentAnnouncement() {
+    if (announcementSaving) return;
+    setAnnouncementSaving(true);
+    setAnnouncementStatus(null);
+    try {
+      const token = sessionStorage.getItem(TOKEN_KEY);
+      if (!token) throw new Error("Admin session expired. Unlock the console again.");
+      const response = await fetch("/api/student-announcement", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          enabled: announcementEnabled,
+          message: announcementMessage,
+          mode: announcementMode,
+        }),
+      });
+      const result = (await response.json()) as { ok?: boolean; error?: string };
+      if (!response.ok || !result.ok) {
+        throw new Error(result.error || "Could not save announcement settings.");
+      }
+      setAnnouncementStatus("Saved. Student pages will show the update shortly.");
+    } catch (error) {
+      setAnnouncementStatus(
+        error instanceof Error ? error.message : "Could not save announcement settings."
+      );
+    } finally {
+      setAnnouncementSaving(false);
     }
   }
 
@@ -631,19 +718,6 @@ export default function AdminPage() {
     }
   }
 
-  async function testKeepAlive() {
-    setKeepAliveLoading(true);
-    try {
-      const res = await fetch("/api/keep-alive");
-      const data = await res.json();
-      setKeepAliveStatus(data.message || `Status: ${data.status}`);
-    } catch {
-      setKeepAliveStatus("Keep-alive ping failed. Check network.");
-    } finally {
-      setKeepAliveLoading(false);
-    }
-  }
-
   // --- Locked: password screen (no admin data is loaded or rendered) ---
   if (authState === "checking") {
     return (
@@ -723,9 +797,14 @@ export default function AdminPage() {
           </div>
 
           <div style={{ display: "flex", gap: 10 }}>
-            <button className="admin-action-btn" type="button" onClick={testKeepAlive} disabled={keepAliveLoading}>
-              <RefreshCw size={14} className={keepAliveLoading ? "spin" : ""} />
-              {keepAliveLoading ? "Pinging…" : "Test Keep-Alive"}
+            <button
+              className="admin-icon-button"
+              type="button"
+              onClick={() => setAnnouncementModalOpen(true)}
+              aria-label="Manage student announcement"
+              title="Manage student announcement"
+            >
+              <Megaphone size={17} />
             </button>
             <Link className="admin-action-btn primary" href="/">
               <ArrowLeft size={14} /> Student View
@@ -787,6 +866,97 @@ export default function AdminPage() {
           </div>
         </div>
 
+        {announcementModalOpen && (
+          <div
+            className="admin-announcement-backdrop"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setAnnouncementModalOpen(false);
+            }}
+          >
+        <section
+          className="admin-announcement-card admin-announcement-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="student-announcement-title"
+        >
+          <div className="admin-announcement-heading">
+            <div className="admin-announcement-icon"><Megaphone size={18} /></div>
+            <div>
+              <h2 id="student-announcement-title">Student announcement</h2>
+              <p>Show a message across student pages.</p>
+            </div>
+            <button
+              className="admin-icon-button admin-announcement-close"
+              type="button"
+              onClick={() => setAnnouncementModalOpen(false)}
+              aria-label="Close announcement settings"
+              title="Close"
+            >
+              <X size={17} />
+            </button>
+          </div>
+
+          <label className="admin-announcement-toggle">
+            <input
+              type="checkbox"
+              checked={announcementEnabled}
+              onChange={(event) => setAnnouncementEnabled(event.target.checked)}
+              disabled={announcementLoading || announcementSaving}
+            />
+            <span>Show announcement</span>
+          </label>
+
+          <label className="admin-announcement-label" htmlFor="student-announcement-message">
+            Message
+          </label>
+          <textarea
+            id="student-announcement-message"
+            className="admin-announcement-input"
+            value={announcementMessage}
+            onChange={(event) => setAnnouncementMessage(event.target.value)}
+            maxLength={280}
+            placeholder="e.g. Print desk closes at 6pm today."
+            rows={3}
+            disabled={announcementLoading || announcementSaving}
+          />
+          <span className="admin-announcement-count">{announcementMessage.length}/280</span>
+
+          <div className="admin-announcement-mode" role="group" aria-label="Announcement display style">
+            <button
+              type="button"
+              aria-pressed={announcementMode === "static"}
+              className={announcementMode === "static" ? "is-selected" : ""}
+              onClick={() => setAnnouncementMode("static")}
+              disabled={announcementLoading || announcementSaving}
+            >
+              Static
+            </button>
+            <button
+              type="button"
+              aria-pressed={announcementMode === "motion"}
+              className={announcementMode === "motion" ? "is-selected" : ""}
+              onClick={() => setAnnouncementMode("motion")}
+              disabled={announcementLoading || announcementSaving}
+            >
+              Motion
+            </button>
+          </div>
+
+          <div className="admin-announcement-footer">
+            <p role="status">{announcementStatus ?? "Changes take effect on student pages after saving."}</p>
+            <button
+              className="admin-action-btn primary"
+              type="button"
+              onClick={saveStudentAnnouncement}
+              disabled={announcementLoading || announcementSaving || (announcementEnabled && !announcementMessage.trim())}
+            >
+              <Save size={14} /> {announcementSaving ? "Saving…" : "Save announcement"}
+            </button>
+          </div>
+        </section>
+          </div>
+        )}
+
         {/* Quick Stats */}
         <div className="admin-quick-stats">
           <div className="admin-stat-card highlight">
@@ -836,17 +1006,6 @@ export default function AdminPage() {
             >
               ×
             </button>
-          </div>
-        )}
-
-        {/* Keep-Alive Status Message */}
-        {keepAliveStatus && (
-          <div className="admin-alert" style={{ marginBottom: 18 }}>
-            <RefreshCw size={16} />
-            <div>
-              <strong>Keep-Alive System</strong>
-              <p>{keepAliveStatus} (Scheduled 3x daily at 06:00, 14:00, 22:00 UTC)</p>
-            </div>
           </div>
         )}
 
@@ -927,6 +1086,13 @@ export default function AdminPage() {
                     <td>
                       <strong>{order.id}</strong>
                       <small style={{ display: "block", color: "var(--muted)", marginTop: 4 }}>
+                        {new Date(order.createdAt).toLocaleDateString("en-GB", {
+                          weekday: "short",
+                          day: "numeric",
+                          month: "short",
+                        })}
+                      </small>
+                      <small style={{ display: "block", color: "var(--muted)", marginTop: 2 }}>
                         {new Date(order.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                       </small>
                       {order.fulfilment === "express" && order.status !== "Completed" && (
@@ -1035,23 +1201,7 @@ export default function AdminPage() {
                     </td>
                     <td>
                       <div className="admin-actions-cell">
-                        {(order.status === "New" || order.status === "Payment Not Received") && (() => {
-                          const isPending = pendingId === order.id;
-                          return (
-                            <button
-                              className="admin-action-btn primary"
-                              type="button"
-                              disabled={isPending}
-                              onClick={() => changeStatus(order.id, "Printing")}
-                            >
-                              {isPending
-                                ? <RefreshCw size={13} className="admin-spin" />
-                                : <Printer size={13} />}
-                              {isPending ? "Starting…" : "Start Print"}
-                            </button>
-                          );
-                        })()}
-                        {order.status === "Printing" && (() => {
+                        {(order.status === "New" || order.status === "Payment Not Received" || order.status === "Printing") && (() => {
                           const isPending = pendingId === order.id;
                           return (
                             <button
@@ -1062,8 +1212,8 @@ export default function AdminPage() {
                             >
                               {isPending
                                 ? <RefreshCw size={13} className="admin-spin" />
-                                : <Check size={13} />}
-                              {isPending ? "Saving…" : "Mark Ready"}
+                                : <Printer size={13} />}
+                              {isPending ? "Saving…" : "Printed"}
                             </button>
                           );
                         })()}
@@ -1079,7 +1229,7 @@ export default function AdminPage() {
                               {isPending
                                 ? <RefreshCw size={13} className="admin-spin" />
                                 : <Check size={13} />}
-                              {isPending ? "Saving…" : "Mark Collected"}
+                              {isPending ? "Saving…" : "Delivered"}
                             </button>
                           );
                         })()}

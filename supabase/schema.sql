@@ -146,3 +146,22 @@ CREATE POLICY "Anyone can upload print documents" ON storage.objects
 
 CREATE POLICY "Anyone with order access can read documents" ON storage.objects
     FOR SELECT USING (bucket_id = 'print-documents');
+
+-- 8. Global student announcement banner
+CREATE TABLE IF NOT EXISTS public.student_announcements (
+    id TEXT PRIMARY KEY CHECK (id = 'global'),
+    enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    message TEXT NOT NULL DEFAULT '',
+    display_mode TEXT NOT NULL DEFAULT 'static'
+        CHECK (display_mode IN ('static', 'motion')),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+INSERT INTO public.student_announcements (id, enabled, message, display_mode)
+VALUES ('global', FALSE, '', 'static')
+ON CONFLICT (id) DO NOTHING;
+
+ALTER TABLE public.student_announcements ENABLE ROW LEVEL SECURITY;
+GRANT SELECT ON public.student_announcements TO anon, authenticated;
+CREATE POLICY "Public can read student announcement" ON public.student_announcements
+    FOR SELECT USING (true);

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { Viewport } from "next";
 import type { ReactNode } from "react";
+import { StudentAnnouncement } from "@/components/student-announcement";
 import { PwaRegister } from "@/components/pwa-register";
 import "./globals.css";
 
@@ -77,6 +78,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body>
         <PwaRegister />
+        <StudentAnnouncement />
         {children}
       </body>
     </html>

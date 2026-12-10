@@ -1,5 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
+import { verifyCcAdminToken } from "@/lib/ccadmin-token";
 
 // NOTE: everything in this file runs ONLY on the server (Node runtime).
 // None of these constants are ever shipped to the browser bundle, so they
@@ -30,18 +31,6 @@ function safeEqual(a: string, b: string) {
   return timingSafeEqual(bufferA, bufferB);
 }
 
-function verifyToken(token: string | null | undefined): boolean {
-  if (!token) return false;
-  const separator = token.indexOf(".");
-  if (separator <= 0) return false;
-  const expiry = token.slice(0, separator);
-  const signature = token.slice(separator + 1);
-  if (!/^\d+$/.test(expiry)) return false;
-  const expected = sign(`ccadmin:${expiry}`);
-  if (!safeEqual(signature, expected)) return false;
-  return Number(expiry) > Date.now();
-}
-
 export async function POST(request: Request) {
   let password: unknown;
   try {
@@ -69,5 +58,5 @@ export async function POST(request: Request) {
 
 export async function GET(request: Request) {
   const token = new URL(request.url).searchParams.get("token");
-  return NextResponse.json({ valid: verifyToken(token) });
+  return NextResponse.json({ valid: verifyCcAdminToken(token) });
 }
