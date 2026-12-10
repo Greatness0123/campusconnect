@@ -964,7 +964,13 @@ export default function Home() {
                 disabled={!canCreateOrder || openingSummary}
                 onClick={goToCheckout}
               >
-                {openingSummary ? "Opening summary…" : "Send To Print Desk"} <ArrowRight size={17} />
+                {openingSummary ? (
+                  <>
+                    <LoaderCircle className="spin" size={16} /> Almost there…
+                  </>
+                ) : (
+                  <>Send To Print Desk <ArrowRight size={17} /></>
+                )}
               </button>
 
               {/* Payment paused banner removed by request */}

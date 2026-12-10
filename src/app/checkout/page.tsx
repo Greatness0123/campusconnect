@@ -67,6 +67,7 @@ export default function CheckoutPage() {
   const [customLocation, setCustomLocation] = useState("");
   const [fulfilment, setFulfilment] = useState<Fulfilment>("collection");
   const [placing, setPlacing] = useState(false);
+  const [placingPhase, setPlacingPhase] = useState<"uploading" | "almost-there">("uploading");
   const [error, setError] = useState<string | null>(null);
   const [showQuotation, setShowQuotation] = useState(false);
   const [copiedAccount, setCopiedAccount] = useState(false);
@@ -154,6 +155,9 @@ export default function CheckoutPage() {
       return;
     }
     setPlacing(true);
+    setPlacingPhase(
+      supabase && isSupabaseConfigured && !existingOrderId ? "uploading" : "almost-there"
+    );
     setError(null);
     localStorage.setItem("campusprints:last-phone", phone.trim());
 
@@ -310,6 +314,7 @@ export default function CheckoutPage() {
 
         const { error: documentsError } = await supabase.from("order_documents").insert(documents);
         if (documentsError) throw documentsError;
+        setPlacingPhase("almost-there");
       } catch (err) {
         console.warn("Supabase order sync error:", err);
         setError(err instanceof Error ? err.message : "Could not save the order. Please try again.");
@@ -733,7 +738,8 @@ export default function CheckoutPage() {
             >
               {placing ? (
                 <>
-                  <LoaderCircle className="spin" size={16} /> Processing…
+                  <LoaderCircle className="spin" size={16} />
+                  {placingPhase === "uploading" ? "Uploading files…" : "Almost there…"}
                 </>
               ) : isReadyForPayment ? (
                 <>
