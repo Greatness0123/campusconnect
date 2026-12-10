@@ -697,7 +697,7 @@ export default function Home() {
                               return (
                                 <div className="option-pill-row">
                                   <div>
-                                    <h4 className="setting-title">Print format</h4>
+                                    <h4 className="setting-title">what's the Print format?</h4>
                                     <p className="setting-desc">
                                       {isOnePage
                                         ? "Single-page document (printed on one side)"
@@ -759,7 +759,7 @@ export default function Home() {
                             {/* Binding */}
                             <div className="option-pill-row">
                               <div>
-                                <h4 className="setting-title">Need binding?</h4>
+                                <h4 className="setting-title">Want it binded?</h4>
                                 <p className="setting-desc">Spiral binding with clear protective cover</p>
                               </div>
                               <div className="pill-options-group">
@@ -964,7 +964,7 @@ export default function Home() {
                 disabled={!canCreateOrder || openingSummary}
                 onClick={goToCheckout}
               >
-                {openingSummary ? "Opening summary…" : "Send to Print Desk"} <ArrowRight size={17} />
+                {openingSummary ? "Opening summary…" : "PRINT??"} <ArrowRight size={17} />
               </button>
 
               {/* Payment paused banner removed by request */}
