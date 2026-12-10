@@ -3303,11 +3303,11 @@ a { color: inherit; text-decoration: none; }
   display: flex;
   align-items: center;
   overflow: hidden;
-  background: linear-gradient(110deg, #f8cb55 0%, #f5d875 34%, #a9ddd3 68%, #f8cb55 100%);
+  background: var(--accent-gradient);
   background-size: 220% 220%;
   animation: student-announcement-sway 18s ease-in-out infinite alternate;
-  color: #17312f;
-  border-bottom: 1px solid rgba(23, 49, 47, 0.16);
+  color: var(--accent-contrast);
+  border-bottom: 1px solid color-mix(in srgb, var(--accent-contrast) 16%, transparent);
   font-size: 13px;
   font-weight: 700;
 }
@@ -3352,10 +3352,10 @@ a { color: inherit; text-decoration: none; }
   place-items: center;
   padding: 0;
   transform: translateY(-50%);
-  border: 1px solid rgba(23, 49, 47, 0.2);
+  border: 1px solid color-mix(in srgb, var(--accent-contrast) 20%, transparent);
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.28);
-  color: #17312f;
+  color: var(--accent-contrast);
   cursor: pointer;
 }
 .student-announcement-dismiss:hover { background: rgba(255, 255, 255, 0.56); }

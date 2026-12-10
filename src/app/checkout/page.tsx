@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AppHeader } from "@/components/app-header";
 import { CustomSelect } from "@/components/custom-select";
 import { QuotationModal } from "@/components/quotation-modal";
@@ -73,6 +73,7 @@ export default function CheckoutPage() {
   const [copiedAccount, setCopiedAccount] = useState(false);
   const [existingOrderId, setExistingOrderId] = useState<string | null>(null);
   const [orderStatus, setOrderStatus] = useState<string | null>(null);
+  const placingRef = useRef(false);
 
   useEffect(() => {
     const urlParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
@@ -147,7 +148,7 @@ export default function CheckoutPage() {
   }
 
   async function placeOrder() {
-    if (!draft || !quote || placing) return;
+    if (!draft || !quote || placingRef.current) return;
     if (
       fulfilment !== "collection" &&
       (!location || !location.trim() || location === "Other / Not listed")
@@ -159,11 +160,14 @@ export default function CheckoutPage() {
       setError("Please enter a phone number so the print desk can reach you.");
       return;
     }
+    placingRef.current = true;
     setPlacing(true);
     setPlacingPhase(
       supabase && isSupabaseConfigured && !existingOrderId ? "uploading" : "almost-there"
     );
     setError(null);
+    try {
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
     localStorage.setItem("campusprints:last-phone", phone.trim());
 
     // If student returned from an existing order to re-confirm payment
@@ -208,14 +212,12 @@ export default function CheckoutPage() {
         }),
       }).catch(() => {});
 
-      setPlacing(false);
       router.replace(`/order/${existingOrderId}`);
       return;
     }
 
     if (supabase && isSupabaseConfigured && draft.files.some((file) => file.file.size === 0)) {
       setError("A document is no longer available after refresh. Go back, remove it, and upload the original file again.");
-      setPlacing(false);
       return;
     }
 
@@ -232,7 +234,6 @@ export default function CheckoutPage() {
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not generate an order number. Please try again.");
-      setPlacing(false);
       return;
     }
 
@@ -323,7 +324,6 @@ export default function CheckoutPage() {
       } catch (err) {
         console.warn("Supabase order sync error:", err);
         setError(err instanceof Error ? err.message : "Could not save the order. Please try again.");
-        setPlacing(false);
         return;
       }
     } else {
@@ -351,9 +351,15 @@ export default function CheckoutPage() {
       }),
     }).catch(() => {});
 
-    setPlacing(false);
     clearOrderDraft();
     router.replace(`/order/${orderId}`);
+    } catch (err) {
+      console.error("Failed to place order:", err);
+      setError(err instanceof Error ? err.message : "Could not submit the order. Please try again.");
+    } finally {
+      placingRef.current = false;
+      setPlacing(false);
+    }
   }
 
   if (!draft || !quote) {
