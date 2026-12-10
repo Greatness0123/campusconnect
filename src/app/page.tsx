@@ -964,7 +964,7 @@ export default function Home() {
                 disabled={!canCreateOrder || openingSummary}
                 onClick={goToCheckout}
               >
-                {openingSummary ? "Opening summary…" : "PRINT IT!"} <ArrowRight size={17} />
+                {openingSummary ? "Opening summary…" : "Send To Print Desk"} <ArrowRight size={17} />
               </button>
 
               {/* Payment paused banner removed by request */}
