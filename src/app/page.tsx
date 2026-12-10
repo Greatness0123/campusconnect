@@ -751,7 +751,7 @@ export default function Home() {
                                   type="button"
                                   onClick={() => updateFile(file.id, { stapled: true })}
                                 >
-                                  Yes
+                                  Yes, Please
                                 </button>
                               </div>
                             </div>
@@ -966,7 +966,7 @@ export default function Home() {
               >
                 {openingSummary ? (
                   <>
-                    <LoaderCircle className="spin" size={16} /> Almost there…
+                    <LoaderCircle className="spin" size={16} /> Hold on…
                   </>
                 ) : (
                   <>Send To Print Desk <ArrowRight size={17} /></>
