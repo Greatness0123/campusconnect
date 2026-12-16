@@ -454,7 +454,7 @@ export default function AdminPage() {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          enabled: announcementEnabled,
+          enabled: true,
           message: announcementMessage,
           mode: announcementMode,
         }),
@@ -463,6 +463,7 @@ export default function AdminPage() {
       if (!response.ok || !result.ok) {
         throw new Error(result.error || "Could not save announcement settings.");
       }
+      setAnnouncementEnabled(true);
       setAnnouncementStatus("Saved. Student pages will show the update shortly.");
     } catch (error) {
       setAnnouncementStatus(
@@ -487,7 +488,7 @@ export default function AdminPage() {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          enabled: promoEnabled,
+          enabled: true,
           code: promoCode,
           discountPercent: Number(promoDiscountPercent),
         }),
@@ -496,6 +497,7 @@ export default function AdminPage() {
       if (!response.ok || !result.ok) {
         throw new Error(result.error || "Could not save promo settings.");
       }
+      setPromoEnabled(true);
       setPromoCode(promoCode.trim().toUpperCase());
       setPromoStatus("Promo settings saved.");
     } catch (error) {
@@ -974,7 +976,7 @@ export default function AdminPage() {
             <div className="admin-announcement-icon"><Megaphone size={18} /></div>
             <div>
               <h2 id="student-announcement-title">Student announcement</h2>
-              <p>Show a message across student pages.</p>
+              <p>Saving turns this on across student pages.</p>
             </div>
             <button
               className="admin-icon-button admin-announcement-close"
@@ -1036,12 +1038,12 @@ export default function AdminPage() {
           </div>
 
           <div className="admin-announcement-footer">
-            <p role="status">{announcementStatus ?? "Changes take effect on student pages after saving."}</p>
+            <p role="status">{announcementStatus ?? "Saving turns this on for students."}</p>
             <button
               className="admin-action-btn primary"
               type="button"
               onClick={saveStudentAnnouncement}
-              disabled={announcementLoading || announcementSaving || (announcementEnabled && !announcementMessage.trim())}
+              disabled={announcementLoading || announcementSaving || !announcementMessage.trim()}
             >
               <Save size={14} /> {announcementSaving ? "Saving…" : "Save announcement"}
             </button>
@@ -1067,7 +1069,7 @@ export default function AdminPage() {
                 <div className="admin-announcement-icon"><Tag size={18} /></div>
                 <div>
                   <h2 id="promo-settings-title">Promo code</h2>
-                  <p>Set one code and its percentage discount.</p>
+                  <p>Saving turns this on for students.</p>
                 </div>
                 <button
                   className="admin-icon-button admin-announcement-close"
@@ -1123,7 +1125,7 @@ export default function AdminPage() {
               />
 
               <div className="admin-announcement-footer">
-                <p role="status">{promoStatus ?? "Students only see the promo field while this is enabled."}</p>
+                <p role="status">{promoStatus ?? "Saving enables this promo for students."}</p>
                 <button
                   className="admin-action-btn primary"
                   type="button"
@@ -1134,7 +1136,7 @@ export default function AdminPage() {
                     !Number.isInteger(Number(promoDiscountPercent)) ||
                     Number(promoDiscountPercent) < 1 ||
                     Number(promoDiscountPercent) > 100 ||
-                    (promoEnabled && !/^[A-Z0-9_-]{3,32}$/.test(promoCode.trim()))
+                    !/^[A-Z0-9_-]{3,32}$/.test(promoCode.trim())
                   }
                 >
                   <Save size={14} /> {promoSaving ? "Saving…" : "Save promo"}
