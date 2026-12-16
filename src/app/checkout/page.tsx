@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { AppHeader } from "@/components/app-header";
 import { CustomSelect } from "@/components/custom-select";
 import { QuotationModal } from "@/components/quotation-modal";
@@ -74,6 +74,11 @@ export default function CheckoutPage() {
   const [existingOrderId, setExistingOrderId] = useState<string | null>(null);
   const [orderStatus, setOrderStatus] = useState<string | null>(null);
   const placingRef = useRef(false);
+  const [promoEnabled, setPromoEnabled] = useState(false);
+  const [promoInput, setPromoInput] = useState("");
+  const [promoApplying, setPromoApplying] = useState(false);
+  const [promoStatus, setPromoStatus] = useState<string | null>(null);
+  const [appliedPromo, setAppliedPromo] = useState<{ code: string; discountPercent: number } | null>(null);
 
   useEffect(() => {
     const urlParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
@@ -123,6 +128,35 @@ export default function CheckoutPage() {
     }
   }, [router]);
 
+  useEffect(() => {
+    let active = true;
+
+    async function refreshPromoAvailability() {
+      try {
+        const response = await fetch("/api/promo-settings", { cache: "no-store" });
+        if (!response.ok) return;
+        const settings = (await response.json()) as { enabled?: boolean };
+        if (!active) return;
+        const enabled = settings.enabled === true;
+        setPromoEnabled(enabled);
+        if (!enabled) {
+          setAppliedPromo(null);
+          setPromoInput("");
+          setPromoStatus(null);
+        }
+      } catch {
+        // Keep the last successfully loaded setting during a brief network failure.
+      }
+    }
+
+    void refreshPromoAvailability();
+    const refreshTimer = window.setInterval(() => void refreshPromoAvailability(), 30_000);
+    return () => {
+      active = false;
+      window.clearInterval(refreshTimer);
+    };
+  }, []);
+
   const now = useClock();
   const nightRate = isNightRate(now);
   const quote = useMemo(
@@ -131,7 +165,11 @@ export default function CheckoutPage() {
   );
 
   const deliveryCharge = fulfilment === "collection" ? 0 : deliveryTiers[fulfilment].fee;
-  const grandTotal = (quote?.total ?? 0) + deliveryCharge;
+  const subtotal = (quote?.total ?? 0) + deliveryCharge;
+  const promoDiscountAmount = appliedPromo
+    ? Math.min(subtotal, Math.round((subtotal * appliedPromo.discountPercent) / 100))
+    : 0;
+  const grandTotal = subtotal - promoDiscountAmount;
 
   const areaDropdownOptions = ["Uptown", "Middletown", "Downtown", "Other (Not listed)"];
   const activeAccount = getHostelAccount(area, location);
@@ -145,6 +183,37 @@ export default function CheckoutPage() {
       setCopiedAccount(true);
       window.setTimeout(() => setCopiedAccount(false), 1600);
     });
+  }
+
+  async function applyPromoCode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (promoApplying || !promoInput.trim()) return;
+    setPromoApplying(true);
+    setPromoStatus(null);
+    setAppliedPromo(null);
+    try {
+      const response = await fetch("/api/promo-validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: promoInput.trim() }),
+      });
+      const result = (await response.json()) as {
+        valid?: boolean;
+        discountPercent?: number;
+        error?: string;
+      };
+      if (!response.ok || !result.valid || !result.discountPercent) {
+        throw new Error(result.error || "That promo code is invalid or inactive.");
+      }
+      const code = promoInput.trim().toUpperCase();
+      setPromoInput(code);
+      setAppliedPromo({ code, discountPercent: result.discountPercent });
+      setPromoStatus(`${result.discountPercent}% discount applied.`);
+    } catch (error) {
+      setPromoStatus(error instanceof Error ? error.message : "Could not validate this promo code.");
+    } finally {
+      setPromoApplying(false);
+    }
   }
 
   async function placeOrder() {
@@ -168,6 +237,26 @@ export default function CheckoutPage() {
     setError(null);
     try {
       await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+    if (appliedPromo) {
+      const response = await fetch("/api/promo-validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: appliedPromo.code }),
+      });
+      const result = (await response.json()) as {
+        valid?: boolean;
+        discountPercent?: number;
+        error?: string;
+      };
+      if (!response.ok || !result.valid || !result.discountPercent) {
+        throw new Error(result.error || "Your promo code is no longer active. Remove it and try again.");
+      }
+      if (result.discountPercent !== appliedPromo.discountPercent) {
+        setAppliedPromo({ ...appliedPromo, discountPercent: result.discountPercent });
+        setError("The promo discount changed. Review the updated total and confirm again.");
+        return;
+      }
+    }
     localStorage.setItem("campusprints:last-phone", phone.trim());
 
     // If student returned from an existing order to re-confirm payment
@@ -494,6 +583,58 @@ export default function CheckoutPage() {
               </span>
               <strong>{deliveryCharge === 0 ? "FREE" : formatNaira(deliveryCharge)}</strong>
             </div>
+            {promoEnabled && !existingOrderId && (
+              <div className="checkout-promo">
+                <label htmlFor="checkout-promo-code">Promo code</label>
+                <form className="checkout-promo-form" onSubmit={applyPromoCode}>
+                  <input
+                    id="checkout-promo-code"
+                    type="text"
+                    value={promoInput}
+                    onChange={(event) => {
+                      setPromoInput(event.target.value.toUpperCase());
+                      setAppliedPromo(null);
+                      setPromoStatus(null);
+                    }}
+                    placeholder="Enter code"
+                    autoComplete="off"
+                    maxLength={32}
+                    disabled={promoApplying}
+                  />
+                  <button
+                    className="admin-action-btn primary"
+                    type="submit"
+                    disabled={promoApplying || !promoInput.trim()}
+                  >
+                    {promoApplying ? "Checking…" : "Apply"}
+                  </button>
+                  {appliedPromo && (
+                    <button
+                      className="checkout-link-btn"
+                      type="button"
+                      onClick={() => {
+                        setAppliedPromo(null);
+                        setPromoInput("");
+                        setPromoStatus(null);
+                      }}
+                    >
+                      Remove
+                    </button>
+                  )}
+                </form>
+                {promoStatus && (
+                  <p className={`checkout-promo-status${appliedPromo ? " is-success" : ""}`} role="status">
+                    {promoStatus}
+                  </p>
+                )}
+              </div>
+            )}
+            {appliedPromo && promoDiscountAmount > 0 && (
+              <div className="receipt-row checkout-discount-row">
+                <span>Promo · {appliedPromo.discountPercent}% off</span>
+                <strong>−{formatNaira(promoDiscountAmount)}</strong>
+              </div>
+            )}
             <div className="receipt-total">
               <span>Total</span>
               <strong>{formatNaira(grandTotal)}</strong>
@@ -786,6 +927,9 @@ export default function CheckoutPage() {
           fulfilment={fulfilment}
           quote={quote}
           total={grandTotal}
+          promoCode={appliedPromo?.code}
+          promoDiscountPercent={appliedPromo?.discountPercent}
+          promoDiscountAmount={promoDiscountAmount}
           sides={quote.anyDuplex ? "Front & back" : "Single-sided"}
           stapling={quote.anyStapled ? "Stapled" : undefined}
           binding={quote.anyBound ? "Spiral bound" : undefined}

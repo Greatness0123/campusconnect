@@ -20,6 +20,9 @@ export type QuotationModalProps = {
   quote?: Quote | null;
   documents?: { name: string; pages: number; copies: number }[];
   total: number;
+  promoCode?: string;
+  promoDiscountPercent?: number;
+  promoDiscountAmount?: number;
   printMode?: string;
   sides?: string;
   stapling?: string;
@@ -39,6 +42,9 @@ export function QuotationModal({
   quote,
   documents,
   total,
+  promoCode,
+  promoDiscountPercent,
+  promoDiscountAmount = 0,
   printMode,
   sides,
   stapling,
@@ -316,6 +322,15 @@ export function QuotationModal({
                         : "FREE"}
                     </strong>
                   </div>
+                    {promoDiscountAmount > 0 && (
+                      <div className="quotation-stat-row">
+                        <span>
+                          Promo {promoCode ? `(${promoCode})` : "code"}
+                          {promoDiscountPercent ? ` · ${promoDiscountPercent}% off` : ""}
+                        </span>
+                        <strong>-{formatNaira(promoDiscountAmount)}</strong>
+                      </div>
+                    )}
                 </div>
               )}
 

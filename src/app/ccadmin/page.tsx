@@ -14,6 +14,7 @@ import {
   Printer,
   RefreshCw,
   Save,
+  Tag,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -214,6 +215,13 @@ export default function AdminPage() {
   const [announcementSaving, setAnnouncementSaving] = useState(false);
   const [announcementStatus, setAnnouncementStatus] = useState<string | null>(null);
   const [announcementModalOpen, setAnnouncementModalOpen] = useState(false);
+  const [promoEnabled, setPromoEnabled] = useState(false);
+  const [promoCode, setPromoCode] = useState("");
+  const [promoDiscountPercent, setPromoDiscountPercent] = useState("50");
+  const [promoLoading, setPromoLoading] = useState(false);
+  const [promoSaving, setPromoSaving] = useState(false);
+  const [promoStatus, setPromoStatus] = useState<string | null>(null);
+  const [promoModalOpen, setPromoModalOpen] = useState(false);
 
   // Verify an existing session token against the server on mount.
   useEffect(() => {
@@ -286,13 +294,55 @@ export default function AdminPage() {
   }, [authState]);
 
   useEffect(() => {
+    if (authState !== "unlocked") return;
+    let active = true;
+
+    async function loadPromoSettings() {
+      setPromoLoading(true);
+      try {
+        const token = sessionStorage.getItem(TOKEN_KEY);
+        if (!token) throw new Error("Admin session expired. Unlock the console again.");
+        const response = await fetch("/api/promo-settings?admin=1", {
+          cache: "no-store",
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const settings = (await response.json()) as {
+          enabled?: boolean;
+          code?: string;
+          discountPercent?: number;
+          error?: string;
+        };
+        if (!response.ok) throw new Error(settings.error || "Could not load promo settings.");
+        if (!active) return;
+        setPromoEnabled(settings.enabled === true);
+        setPromoCode(settings.code ?? "");
+        setPromoDiscountPercent(String(settings.discountPercent ?? 50));
+      } catch (error) {
+        if (active) {
+          setPromoStatus(error instanceof Error ? error.message : "Could not load promo settings.");
+        }
+      } finally {
+        if (active) setPromoLoading(false);
+      }
+    }
+
+    void loadPromoSettings();
+    return () => {
+      active = false;
+    };
+  }, [authState]);
+
+  useEffect(() => {
     if (!announcementModalOpen) return;
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setAnnouncementModalOpen(false);
+      if (event.key === "Escape") {
+        setAnnouncementModalOpen(false);
+        setPromoModalOpen(false);
+      }
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [announcementModalOpen]);
+  }, [announcementModalOpen, promoModalOpen]);
 
   // Track notification permission and Web Push subscription once unlocked.
   useEffect(() => {
@@ -420,6 +470,38 @@ export default function AdminPage() {
       );
     } finally {
       setAnnouncementSaving(false);
+    }
+  }
+
+  async function savePromoSettings() {
+    if (promoSaving) return;
+    setPromoSaving(true);
+    setPromoStatus(null);
+    try {
+      const token = sessionStorage.getItem(TOKEN_KEY);
+      if (!token) throw new Error("Admin session expired. Unlock the console again.");
+      const response = await fetch("/api/promo-settings", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          enabled: promoEnabled,
+          code: promoCode,
+          discountPercent: Number(promoDiscountPercent),
+        }),
+      });
+      const result = (await response.json()) as { ok?: boolean; error?: string };
+      if (!response.ok || !result.ok) {
+        throw new Error(result.error || "Could not save promo settings.");
+      }
+      setPromoCode(promoCode.trim().toUpperCase());
+      setPromoStatus("Promo settings saved.");
+    } catch (error) {
+      setPromoStatus(error instanceof Error ? error.message : "Could not save promo settings.");
+    } finally {
+      setPromoSaving(false);
     }
   }
 
@@ -800,6 +882,15 @@ export default function AdminPage() {
             <button
               className="admin-icon-button"
               type="button"
+              onClick={() => setPromoModalOpen(true)}
+              aria-label="Manage promo code"
+              title="Manage promo code"
+            >
+              <Tag size={17} />
+            </button>
+            <button
+              className="admin-icon-button"
+              type="button"
               onClick={() => setAnnouncementModalOpen(true)}
               aria-label="Manage student announcement"
               title="Manage student announcement"
@@ -898,11 +989,13 @@ export default function AdminPage() {
 
           <label className="admin-announcement-toggle">
             <input
+              className="admin-toggle-input"
               type="checkbox"
               checked={announcementEnabled}
               onChange={(event) => setAnnouncementEnabled(event.target.checked)}
               disabled={announcementLoading || announcementSaving}
             />
+            <span className="admin-toggle-track" aria-hidden="true"><span /></span>
             <span>Show announcement</span>
           </label>
 
@@ -954,6 +1047,100 @@ export default function AdminPage() {
             </button>
           </div>
         </section>
+          </div>
+        )}
+
+        {promoModalOpen && (
+          <div
+            className="admin-announcement-backdrop"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setPromoModalOpen(false);
+            }}
+          >
+            <section
+              className="admin-announcement-card admin-announcement-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="promo-settings-title"
+            >
+              <div className="admin-announcement-heading">
+                <div className="admin-announcement-icon"><Tag size={18} /></div>
+                <div>
+                  <h2 id="promo-settings-title">Promo code</h2>
+                  <p>Set one code and its percentage discount.</p>
+                </div>
+                <button
+                  className="admin-icon-button admin-announcement-close"
+                  type="button"
+                  onClick={() => setPromoModalOpen(false)}
+                  aria-label="Close promo settings"
+                  title="Close"
+                >
+                  <X size={17} />
+                </button>
+              </div>
+
+              <label className="admin-announcement-toggle">
+                <input
+                  className="admin-toggle-input"
+                  type="checkbox"
+                  checked={promoEnabled}
+                  onChange={(event) => setPromoEnabled(event.target.checked)}
+                  disabled={promoLoading || promoSaving}
+                />
+                <span className="admin-toggle-track" aria-hidden="true"><span /></span>
+                <span>Enable promo code for students</span>
+              </label>
+
+              <label className="admin-announcement-label" htmlFor="promo-code-value">
+                Promo code
+              </label>
+              <input
+                id="promo-code-value"
+                className="admin-announcement-input"
+                style={{ minHeight: 42, resize: "none", textTransform: "uppercase" }}
+                value={promoCode}
+                onChange={(event) => setPromoCode(event.target.value.toUpperCase())}
+                placeholder="e.g. CAMPUS50"
+                maxLength={32}
+                disabled={promoLoading || promoSaving}
+              />
+
+              <label className="admin-announcement-label" htmlFor="promo-discount-percent">
+                Discount percentage
+              </label>
+              <input
+                id="promo-discount-percent"
+                className="admin-announcement-input"
+                style={{ minHeight: 42, resize: "none" }}
+                type="number"
+                min={1}
+                max={100}
+                step={1}
+                value={promoDiscountPercent}
+                onChange={(event) => setPromoDiscountPercent(event.target.value)}
+                disabled={promoLoading || promoSaving}
+              />
+
+              <div className="admin-announcement-footer">
+                <p role="status">{promoStatus ?? "Students only see the promo field while this is enabled."}</p>
+                <button
+                  className="admin-action-btn primary"
+                  type="button"
+                  onClick={savePromoSettings}
+                  disabled={
+                    promoLoading ||
+                    promoSaving ||
+                    !Number.isInteger(Number(promoDiscountPercent)) ||
+                    Number(promoDiscountPercent) < 1 ||
+                    Number(promoDiscountPercent) > 100 ||
+                    (promoEnabled && !/^[A-Z0-9_-]{3,32}$/.test(promoCode.trim()))
+                  }
+                >
+                  <Save size={14} /> {promoSaving ? "Saving…" : "Save promo"}
+                </button>
+              </div>
+            </section>
           </div>
         )}
 
