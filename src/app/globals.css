@@ -1290,8 +1290,8 @@ a { color: inherit; text-decoration: none; }
 .admin-stat-card.highlight .stat-label,
 .admin-stat-card.highlight .admin-stat-sub { color: var(--bg); opacity: 0.75; }
 .admin-stat-card.highlight .admin-stat-value { color: var(--bg); }
-.admin-stat-card.accent-success { border-color: var(--gold-accent); }
-.admin-stat-card.accent-success .admin-stat-value { color: var(--gold-accent); }
+.admin-stat-card.accent-success { border-color: var(--success); }
+.admin-stat-card.accent-success .admin-stat-value { color: var(--success); }
 
 .status-pill {
   display: inline-flex;
