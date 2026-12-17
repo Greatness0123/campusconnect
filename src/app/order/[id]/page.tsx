@@ -168,6 +168,8 @@ function enrichOrderDocuments(order: DemoOrder): DemoOrder {
               createdAt: data.created_at,
               status: data.status as DemoOrder["status"],
               paymentNotReceived: isUnpaid,
+              promoCode: data.promo_code ?? undefined,
+              promoDiscountPercent: data.promo_discount_percent ?? undefined,
               fulfilment:
                 data.delivery_option === "standard" || data.delivery_option === "express"
                   ? data.delivery_option
@@ -417,6 +419,14 @@ function enrichOrderDocuments(order: DemoOrder): DemoOrder {
             <span>Total</span>
             <strong>{formatNaira(order.total)}</strong>
           </div>
+          {order.promoDiscountPercent ? (
+            <div className="order-summary-row">
+              <span>Promo discount</span>
+              <strong style={{ color: "var(--success)" }}>
+                {order.promoCode ? `${order.promoCode} · ` : ""}{order.promoDiscountPercent}% off
+              </strong>
+            </div>
+          ) : null}
           <div className="order-summary-row">
             <span>Documents</span>
             <strong>
@@ -550,6 +560,11 @@ function enrichOrderDocuments(order: DemoOrder): DemoOrder {
           date={order.createdAt}
           documents={order.documents}
           total={order.total}
+          promoCode={order.promoCode}
+          promoDiscountPercent={order.promoDiscountPercent}
+          promoDiscountAmount={order.promoDiscountPercent
+            ? 0
+            : 0}
           printMode={order.printMode}
           sides={order.sides}
           stapling={order.stapling}

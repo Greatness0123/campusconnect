@@ -12,3 +12,8 @@ VALUES ('global', FALSE, '', 50)
 ON CONFLICT (id) DO NOTHING;
 
 ALTER TABLE public.promo_settings ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.orders
+  ADD COLUMN IF NOT EXISTS promo_code TEXT,
+  ADD COLUMN IF NOT EXISTS promo_discount_percent INTEGER
+    CHECK (promo_discount_percent IS NULL OR promo_discount_percent BETWEEN 1 AND 100);

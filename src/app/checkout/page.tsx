@@ -342,6 +342,8 @@ export default function CheckoutPage() {
       createdAt: new Date().toISOString(),
       status: "New",
       fulfilment,
+      promoCode: appliedPromo?.code,
+      promoDiscountPercent: appliedPromo?.discountPercent,
       documents: draft.files.map((file) => ({
         name: file.file.name,
         pages: file.pages,
@@ -395,6 +397,8 @@ export default function CheckoutPage() {
           device_id: draft.deviceId,
           status: "New",
           total_amount: grandTotal,
+          promo_code: appliedPromo?.code ?? null,
+          promo_discount_percent: appliedPromo?.discountPercent ?? null,
           pickup_area: area,
           pickup_location: location,
           print_mode: printMode,

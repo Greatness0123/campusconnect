@@ -322,13 +322,17 @@ export function QuotationModal({
                         : "FREE"}
                     </strong>
                   </div>
-                    {promoDiscountAmount > 0 && (
+                    {(promoDiscountAmount > 0 || promoDiscountPercent) && (
                       <div className="quotation-stat-row">
                         <span>
                           Promo {promoCode ? `(${promoCode})` : "code"}
                           {promoDiscountPercent ? ` · ${promoDiscountPercent}% off` : ""}
                         </span>
-                        <strong>-{formatNaira(promoDiscountAmount)}</strong>
+                        {promoDiscountAmount > 0 ? (
+                          <strong>-{formatNaira(promoDiscountAmount)}</strong>
+                        ) : promoDiscountPercent ? (
+                          <strong>{promoDiscountPercent}% off</strong>
+                        ) : null}
                       </div>
                     )}
                 </div>

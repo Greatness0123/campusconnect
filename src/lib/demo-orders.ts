@@ -34,6 +34,8 @@ export type DemoOrder = {
   fulfilment?: Fulfilment | "delivery";
   documents: DemoOrderDocument[];
   total: number;
+  promoCode?: string;
+  promoDiscountPercent?: number;
   area: string;
   location: string;
   printMode: string;

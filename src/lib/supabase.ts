@@ -16,6 +16,8 @@ export type OrderRecord = {
   phone?: string;
   status: "New" | "Printing" | "Ready" | "Completed" | "Payment Not Received";
   total_amount: number;
+  promo_code?: string | null;
+  promo_discount_percent?: number | null;
   pickup_area: string;
   pickup_location: string;
   print_mode: string;

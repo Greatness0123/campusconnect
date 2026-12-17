@@ -675,6 +675,8 @@ export default function AdminPage() {
               createdAt: o.created_at,
               status: o.status as DemoOrder["status"],
               total: o.total_amount,
+              promoCode: o.promo_code ?? undefined,
+              promoDiscountPercent: o.promo_discount_percent ?? undefined,
               area: o.pickup_area,
               location: o.pickup_location,
               fulfilment:
@@ -1365,6 +1367,11 @@ export default function AdminPage() {
                     </td>
                     <td>
                       <strong>{formatNaira(order.total)}</strong>
+                      {order.promoDiscountPercent ? (
+                        <small style={{ display: "block", color: "var(--success)", marginTop: 4, fontWeight: 700 }}>
+                          Promo {order.promoCode ? `(${order.promoCode}) ` : ""}· {order.promoDiscountPercent}% off
+                        </small>
+                      ) : null}
                       <small style={{ display: "block", color: "var(--muted)", marginTop: 4 }}>
                         Cash on pickup
                       </small>
