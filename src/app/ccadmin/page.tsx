@@ -1103,13 +1103,6 @@ export default function AdminPage() {
               <div className="admin-announcement-preview-box">
                 <div className="admin-announcement-preview-head">
                   <span>Live preview</span>
-                  <span className={`admin-announcement-preview-pill${announcementEnabled ? "" : " is-off"}`}>
-                    {!announcementEnabled
-                      ? "Hidden (toggle off)"
-                      : announcementMode === "motion"
-                      ? `Motion · ${previewMessages.length || 0} message${previewMessages.length === 1 ? "" : "s"}`
-                      : `Static · ${previewMessages.length || 0} message${previewMessages.length === 1 ? "" : "s"}`}
-                  </span>
                 </div>
                 <div className="admin-announcement-preview-frame">
                   {previewMessages.length === 0 ? (

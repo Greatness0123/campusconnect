@@ -3565,7 +3565,8 @@ a { color: inherit; text-decoration: none; }
   width: 100%;
   min-height: 80px;
   padding: 11px 13px;
-  resize: vertical;
+  resize: none;
+  overflow: hidden;
   border: 1px solid var(--line-strong);
   border-radius: 8px;
   background: var(--surface);
