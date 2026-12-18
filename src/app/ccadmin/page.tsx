@@ -11,10 +11,12 @@ import {
   FileText,
   Lock,
   Megaphone,
+  Plus,
   Printer,
   RefreshCw,
   Save,
   Tag,
+  Trash2,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -210,8 +212,7 @@ export default function AdminPage() {
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [announcementEnabled, setAnnouncementEnabled] = useState(false);
-  const [announcementMessage, setAnnouncementMessage] = useState("");
-  const [announcementMessage2, setAnnouncementMessage2] = useState("");
+  const [announcementMessages, setAnnouncementMessages] = useState<string[]>([""]);
   const [announcementMode, setAnnouncementMode] = useState<AnnouncementMode>("static");
   const [announcementLoading, setAnnouncementLoading] = useState(false);
   const [announcementSaving, setAnnouncementSaving] = useState(false);
@@ -280,8 +281,7 @@ export default function AdminPage() {
             ? settings.messages
             : parseAnnouncementMessages(settings.message);
         setAnnouncementEnabled(settings.enabled);
-        setAnnouncementMessage(msgs[0] ?? "");
-        setAnnouncementMessage2(msgs[1] ?? "");
+        setAnnouncementMessages(msgs.length > 0 ? msgs : [""]);
         setAnnouncementMode(settings.mode);
       })
       .catch((error: unknown) => {
@@ -455,7 +455,7 @@ export default function AdminPage() {
     try {
       const token = sessionStorage.getItem(TOKEN_KEY);
       if (!token) throw new Error("Admin session expired. Unlock the console again.");
-      const messages = [announcementMessage, announcementMessage2]
+      const messages = announcementMessages
         .map((msg) => msg.trim())
         .filter(Boolean);
       const response = await fetch("/api/student-announcement", {
@@ -1013,35 +1013,67 @@ export default function AdminPage() {
             <span>Show announcement</span>
           </label>
 
-          <label className="admin-announcement-label" htmlFor="student-announcement-message">
-            Message 1
-          </label>
-          <textarea
-            id="student-announcement-message"
-            className="admin-announcement-input"
-            value={announcementMessage}
-            onChange={(event) => setAnnouncementMessage(event.target.value)}
-            maxLength={MAX_ANNOUNCEMENT_LENGTH}
-            placeholder="e.g. Print desk closes at 6pm today."
-            rows={2}
-            disabled={announcementLoading || announcementSaving}
-          />
-          <span className="admin-announcement-count">{announcementMessage.length}/{MAX_ANNOUNCEMENT_LENGTH}</span>
+          <div className="admin-announcement-messages">
+            {announcementMessages.map((msg, index) => (
+              <div key={index} className="admin-announcement-message-item">
+                <div className="admin-announcement-message-head">
+                  <label
+                    className="admin-announcement-label"
+                    htmlFor={`student-announcement-message-${index}`}
+                  >
+                    Message {index + 1}
+                  </label>
+                  <div className="admin-announcement-message-meta">
+                    <span className="admin-announcement-count">
+                      {msg.length}/{MAX_ANNOUNCEMENT_LENGTH}
+                    </span>
+                    {announcementMessages.length > 1 && (
+                      <button
+                        type="button"
+                        className="admin-announcement-remove"
+                        onClick={() =>
+                          setAnnouncementMessages((prev) => prev.filter((_, i) => i !== index))
+                        }
+                        disabled={announcementLoading || announcementSaving}
+                        aria-label={`Remove message ${index + 1}`}
+                        title={`Remove message ${index + 1}`}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <textarea
+                  id={`student-announcement-message-${index}`}
+                  className="admin-announcement-input"
+                  value={msg}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setAnnouncementMessages((prev) =>
+                      prev.map((item, i) => (i === index ? value : item))
+                    );
+                  }}
+                  maxLength={MAX_ANNOUNCEMENT_LENGTH}
+                  placeholder={
+                    index === 0
+                      ? "e.g. Print desk closes at 6pm today."
+                      : "Enter another announcement message…"
+                  }
+                  rows={2}
+                  disabled={announcementLoading || announcementSaving}
+                />
+              </div>
+            ))}
 
-          <label className="admin-announcement-label" htmlFor="student-announcement-message-2">
-            Message 2 (optional)
-          </label>
-          <textarea
-            id="student-announcement-message-2"
-            className="admin-announcement-input"
-            value={announcementMessage2}
-            onChange={(event) => setAnnouncementMessage2(event.target.value)}
-            maxLength={MAX_ANNOUNCEMENT_LENGTH}
-            placeholder="Optional second message — rotates after Message 1 in Motion mode, or shows alongside it in Static mode if space fits."
-            rows={2}
-            disabled={announcementLoading || announcementSaving}
-          />
-          <span className="admin-announcement-count">{announcementMessage2.length}/{MAX_ANNOUNCEMENT_LENGTH}</span>
+            <button
+              type="button"
+              className="admin-announcement-add-btn"
+              onClick={() => setAnnouncementMessages((prev) => [...prev, ""])}
+              disabled={announcementLoading || announcementSaving}
+            >
+              <Plus size={14} /> Add message
+            </button>
+          </div>
 
           <div className="admin-announcement-mode" role="group" aria-label="Announcement display style">
             <button
@@ -1064,6 +1096,58 @@ export default function AdminPage() {
             </button>
           </div>
 
+          {/* Live Preview Box */}
+          {(() => {
+            const previewMessages = announcementMessages.map((m) => m.trim()).filter(Boolean);
+            return (
+              <div className="admin-announcement-preview-box">
+                <div className="admin-announcement-preview-head">
+                  <span>Live preview</span>
+                  <span className={`admin-announcement-preview-pill${announcementEnabled ? "" : " is-off"}`}>
+                    {!announcementEnabled
+                      ? "Hidden (toggle off)"
+                      : announcementMode === "motion"
+                      ? `Motion · ${previewMessages.length || 0} message${previewMessages.length === 1 ? "" : "s"}`
+                      : `Static · ${previewMessages.length || 0} message${previewMessages.length === 1 ? "" : "s"}`}
+                  </span>
+                </div>
+                <div className="admin-announcement-preview-frame">
+                  {previewMessages.length === 0 ? (
+                    <p className="admin-announcement-preview-empty">
+                      Type a message above to preview how students will see it.
+                    </p>
+                  ) : (
+                    <div
+                      className={`student-announcement is-preview${announcementEnabled ? "" : " is-dimmed"}`}
+                      aria-hidden="true"
+                    >
+                      {announcementMode === "motion" ? (
+                        <div className="student-announcement-viewport is-moving">
+                          <div className="student-announcement-track">
+                            {previewMessages.map((m, i) => (
+                              <span key={`p-a-${i}`}>{m}</span>
+                            ))}
+                            {previewMessages.map((m, i) => (
+                              <span key={`p-b-${i}`}>{m}</span>
+                            ))}
+                          </div>
+                        </div>
+                      ) : previewMessages.length > 1 ? (
+                        <div className="student-announcement-static is-multi">
+                          {previewMessages.map((m, i) => (
+                            <span key={`p-s-${i}`}>{m}</span>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="student-announcement-static">{previewMessages[0]}</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
+
           <div className="admin-announcement-footer">
             <p role="status">{announcementStatus ?? "Saving updates the announcement for students."}</p>
             <button
@@ -1073,7 +1157,7 @@ export default function AdminPage() {
               disabled={
                 announcementLoading ||
                 announcementSaving ||
-                (announcementEnabled && !announcementMessage.trim() && !announcementMessage2.trim())
+                (announcementEnabled && announcementMessages.every((m) => !m.trim()))
               }
             >
               <Save size={14} /> {announcementSaving ? "Saving…" : "Save announcement"}
