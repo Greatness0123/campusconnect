@@ -1,5 +1,10 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
+import {
+  MAX_ANNOUNCEMENT_LENGTH,
+  parseAnnouncementMessages,
+  serializeAnnouncementMessages,
+} from "@/lib/announcement";
 import { verifyCcAdminToken } from "@/lib/ccadmin-token";
 
 export const dynamic = "force-dynamic";
@@ -7,6 +12,7 @@ export const dynamic = "force-dynamic";
 const DEFAULT_ANNOUNCEMENT = {
   enabled: false,
   message: "",
+  messages: [] as string[],
   mode: "static" as const,
 };
 
@@ -31,9 +37,11 @@ export async function GET() {
     return NextResponse.json({ error: "Could not load the student announcement." }, { status: 503 });
   }
 
+  const rawMessage = data?.message ?? "";
   return NextResponse.json({
     enabled: data?.enabled ?? false,
-    message: data?.message ?? "",
+    message: rawMessage,
+    messages: parseAnnouncementMessages(rawMessage),
     mode: data?.display_mode === "motion" ? "motion" : "static",
     updatedAt: data?.updated_at ?? null,
   });
@@ -46,7 +54,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Admin access is required." }, { status: 401 });
   }
 
-  let body: { enabled?: unknown; message?: unknown; mode?: unknown };
+  let body: { enabled?: unknown; message?: unknown; messages?: unknown; mode?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -54,11 +62,27 @@ export async function POST(request: Request) {
   }
 
   const enabled = body.enabled === true;
-  const message = typeof body.message === "string" ? body.message.trim() : "";
   const mode = body.mode === "motion" ? "motion" : body.mode === "static" ? "static" : null;
-  if (!mode || message.length > 280 || (enabled && message.length === 0)) {
-    return NextResponse.json({ error: "Enter a message up to 280 characters and choose a display style." }, { status: 400 });
+
+  let rawMessages: string[] = [];
+  if (Array.isArray(body.messages)) {
+    rawMessages = body.messages
+      .filter((item): item is string => typeof item === "string")
+      .map((item) => item.trim())
+      .filter(Boolean);
+  } else if (typeof body.message === "string") {
+    rawMessages = parseAnnouncementMessages(body.message);
   }
+
+  const tooLong = rawMessages.some((msg) => msg.length > MAX_ANNOUNCEMENT_LENGTH);
+  if (!mode || tooLong || (enabled && rawMessages.length === 0)) {
+    return NextResponse.json(
+      { error: `Enter at least one message (up to ${MAX_ANNOUNCEMENT_LENGTH} characters each) and choose a display style.` },
+      { status: 400 }
+    );
+  }
+
+  const serializedMessage = serializeAnnouncementMessages(rawMessages);
 
   const database = getAdminDatabase();
   if (!database) {
@@ -69,7 +93,7 @@ export async function POST(request: Request) {
     {
       id: "global",
       enabled,
-      message,
+      message: serializedMessage,
       display_mode: mode,
       updated_at: new Date().toISOString(),
     },
@@ -80,5 +104,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Could not save the student announcement." }, { status: 503 });
   }
 
-  return NextResponse.json({ ok: true, enabled, message, mode });
+  return NextResponse.json({
+    ok: true,
+    enabled,
+    message: serializedMessage,
+    messages: rawMessages,
+    mode,
+  });
 }

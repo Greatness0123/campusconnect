@@ -21,6 +21,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AppHeader } from "@/components/app-header";
 import { PwaInstallBanner } from "@/components/pwa-install-banner";
+import { MAX_ANNOUNCEMENT_LENGTH, parseAnnouncementMessages } from "@/lib/announcement";
 import { DEMO_ORDERS_KEY, type DemoOrder, type DemoOrderDocument, readDemoOrders } from "@/lib/demo-orders";
 import { getPlacedOrderDraft } from "@/lib/order-draft";
 import {
@@ -210,6 +211,7 @@ export default function AdminPage() {
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [announcementEnabled, setAnnouncementEnabled] = useState(false);
   const [announcementMessage, setAnnouncementMessage] = useState("");
+  const [announcementMessage2, setAnnouncementMessage2] = useState("");
   const [announcementMode, setAnnouncementMode] = useState<AnnouncementMode>("static");
   const [announcementLoading, setAnnouncementLoading] = useState(false);
   const [announcementSaving, setAnnouncementSaving] = useState(false);
@@ -267,13 +269,19 @@ export default function AdminPage() {
         return (await response.json()) as {
           enabled: boolean;
           message: string;
+          messages?: string[];
           mode: AnnouncementMode;
         };
       })
       .then((settings) => {
         if (!active) return;
+        const msgs =
+          Array.isArray(settings.messages) && settings.messages.length > 0
+            ? settings.messages
+            : parseAnnouncementMessages(settings.message);
         setAnnouncementEnabled(settings.enabled);
-        setAnnouncementMessage(settings.message);
+        setAnnouncementMessage(msgs[0] ?? "");
+        setAnnouncementMessage2(msgs[1] ?? "");
         setAnnouncementMode(settings.mode);
       })
       .catch((error: unknown) => {
@@ -447,6 +455,9 @@ export default function AdminPage() {
     try {
       const token = sessionStorage.getItem(TOKEN_KEY);
       if (!token) throw new Error("Admin session expired. Unlock the console again.");
+      const messages = [announcementMessage, announcementMessage2]
+        .map((msg) => msg.trim())
+        .filter(Boolean);
       const response = await fetch("/api/student-announcement", {
         method: "POST",
         headers: {
@@ -454,8 +465,8 @@ export default function AdminPage() {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          enabled: true,
-          message: announcementMessage,
+          enabled: announcementEnabled,
+          messages,
           mode: announcementMode,
         }),
       });
@@ -463,7 +474,6 @@ export default function AdminPage() {
       if (!response.ok || !result.ok) {
         throw new Error(result.error || "Could not save announcement settings.");
       }
-      setAnnouncementEnabled(true);
       setAnnouncementStatus("Saved. Student pages will show the update shortly.");
     } catch (error) {
       setAnnouncementStatus(
@@ -1004,19 +1014,34 @@ export default function AdminPage() {
           </label>
 
           <label className="admin-announcement-label" htmlFor="student-announcement-message">
-            Message
+            Message 1
           </label>
           <textarea
             id="student-announcement-message"
             className="admin-announcement-input"
             value={announcementMessage}
             onChange={(event) => setAnnouncementMessage(event.target.value)}
-            maxLength={280}
+            maxLength={MAX_ANNOUNCEMENT_LENGTH}
             placeholder="e.g. Print desk closes at 6pm today."
-            rows={3}
+            rows={2}
             disabled={announcementLoading || announcementSaving}
           />
-          <span className="admin-announcement-count">{announcementMessage.length}/280</span>
+          <span className="admin-announcement-count">{announcementMessage.length}/{MAX_ANNOUNCEMENT_LENGTH}</span>
+
+          <label className="admin-announcement-label" htmlFor="student-announcement-message-2">
+            Message 2 (optional)
+          </label>
+          <textarea
+            id="student-announcement-message-2"
+            className="admin-announcement-input"
+            value={announcementMessage2}
+            onChange={(event) => setAnnouncementMessage2(event.target.value)}
+            maxLength={MAX_ANNOUNCEMENT_LENGTH}
+            placeholder="Optional second message — rotates after Message 1 in Motion mode, or shows alongside it in Static mode if space fits."
+            rows={2}
+            disabled={announcementLoading || announcementSaving}
+          />
+          <span className="admin-announcement-count">{announcementMessage2.length}/{MAX_ANNOUNCEMENT_LENGTH}</span>
 
           <div className="admin-announcement-mode" role="group" aria-label="Announcement display style">
             <button
@@ -1040,12 +1065,16 @@ export default function AdminPage() {
           </div>
 
           <div className="admin-announcement-footer">
-            <p role="status">{announcementStatus ?? "Saving turns this on for students."}</p>
+            <p role="status">{announcementStatus ?? "Saving updates the announcement for students."}</p>
             <button
               className="admin-action-btn primary"
               type="button"
               onClick={saveStudentAnnouncement}
-              disabled={announcementLoading || announcementSaving || !announcementMessage.trim()}
+              disabled={
+                announcementLoading ||
+                announcementSaving ||
+                (announcementEnabled && !announcementMessage.trim() && !announcementMessage2.trim())
+              }
             >
               <Save size={14} /> {announcementSaving ? "Saving…" : "Save announcement"}
             </button>
